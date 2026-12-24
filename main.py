@@ -1,75 +1,93 @@
+import html
 import json
 import re
-from pathlib import Path
 
 import joblib
-from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+import streamlit as st
 from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 
-BASE = Path(__file__).parent
-model = joblib.load(BASE / "model.joblib")  # loaded once, at startup
-vectorizer, classifier = model.named_steps["tfidf"], model.named_steps["clf"]
-terms = vectorizer.get_feature_names_out()
-examples = json.loads((BASE / "examples.json").read_text(encoding="utf-8"))
-TOKEN = re.compile(vectorizer.token_pattern)
-
-app = FastAPI(title="Fake Job Post Detector")
+st.set_page_config(page_title="Fake Job Post Detector")
 
 
-class Post(BaseModel):
-    text: str = Field(max_length=50_000)
+@st.cache_resource
+def load_files():
+    model = joblib.load("model.joblib")
+    with open("examples.json", encoding="utf-8") as f:
+        examples = json.load(f)
+    return model, examples
 
 
-def raising_terms(text, limit=10):
-    """Terms whose TF-IDF x coefficient pushed this post towards 'fake'."""
+model, examples = load_files()
+vectorizer = model[0]
+classifier = model[1]
+words_list = vectorizer.get_feature_names_out()
+
+
+def suspicious_words(text):
     row = vectorizer.transform([text])
+    # how much each word pushed the result towards "fake"
     impact = row.data * classifier.coef_[0][row.indices]
-    found = []
+
+    result = []
     for i in impact.argsort()[::-1]:
-        term = terms[row.indices[i]]
-        if impact[i] <= 0 or len(found) == limit:
+        word = words_list[row.indices[i]]
+        if impact[i] <= 0 or len(result) == 10:
             break
-        if not all(word in ENGLISH_STOP_WORDS for word in term.split()):
-            found.append(term)
-    return found
+        # skip things like "of the"
+        if not all(w in ENGLISH_STOP_WORDS for w in word.split()):
+            result.append(word)
+    return result
 
 
-def spans(text, wanted):
-    """Character ranges of the wanted words and word pairs, tokenized like the model."""
-    tokens = [(m.group().lower(), m.start(), m.end()) for m in TOKEN.finditer(text)]
-    hits = [[s, e] for w, s, e in tokens if w in wanted]
-    hits += [[a[1], b[2]] for a, b in zip(tokens, tokens[1:]) if f"{a[0]} {b[0]}" in wanted]
-    merged = []
-    for start, end in sorted(hits):
-        if merged and start <= merged[-1][1]:
-            merged[-1][1] = max(merged[-1][1], end)
-        else:
-            merged.append([start, end])
-    return merged
+def highlight(text, words):
+    # longest first, so "data entry" is matched before "data"
+    patterns = []
+    for word in sorted(words, key=len, reverse=True):
+        patterns.append(r"\W+".join(re.escape(w) for w in word.split()))
+    regex = re.compile(r"\b(" + "|".join(patterns) + r")\b", re.IGNORECASE)
+
+    parts = regex.split(text)
+    for i, part in enumerate(parts):
+        parts[i] = html.escape(part)
+        if i % 2 == 1:  # odd items are the matches
+            parts[i] = f"<mark>{parts[i]}</mark>"
+    return "".join(parts)
 
 
-@app.post("/predict")
-def predict(post: Post):
-    text = post.text
-    # Without any known word the model has nothing to judge
+def set_text(value):
+    st.session_state.job_text = value
+
+
+st.title("Fake Job Post Detector")
+st.write("Paste a job post in English to check it for scam-like wording.")
+st.caption("This is only an estimate, not proof. Never pay money to apply for a job.")
+
+col1, col2, col3 = st.columns(3)
+col1.button("Try real example", on_click=set_text, args=(examples["real"],))
+col2.button("Try fake example", on_click=set_text, args=(examples["fake"],))
+col3.button("Clear", on_click=set_text, args=("",))
+
+text = st.text_area("Job post (press Ctrl+Enter to check)", key="job_text", height=300, max_chars=50000)
+
+if text.strip():
     if vectorizer.transform([text]).nnz == 0:
-        return {"score": None, "label": None, "words": [], "spans": [], "word_count": 0}
-    score = round(float(model.predict_proba([text])[0, 1]) * 100)
-    words = raising_terms(text)
-    return {
-        "score": score,
-        "label": "Low" if score < 35 else "Medium" if score < 65 else "High",
-        "words": words,
-        "spans": spans(text, set(words)),
-        "word_count": len(TOKEN.findall(text)),
-    }
+        st.info("Not enough known words to judge this text.")
+    else:
+        score = round(model.predict_proba([text])[0][1] * 100)
 
+        if score < 35:
+            st.success(f"Low risk: {score}/100")
+        elif score < 65:
+            st.warning(f"Medium risk: {score}/100")
+        else:
+            st.error(f"High risk: {score}/100")
+        st.progress(score)
 
-@app.get("/examples")
-def get_examples():
-    return examples
+        if len(text.split()) < 30:
+            st.info("The text is very short, so the score may be wrong.")
 
-
-app.mount("/", StaticFiles(directory=BASE / "static", html=True), name="static")
+        words = suspicious_words(text)
+        if words:
+            st.subheader("Words that raised the score")
+            st.write(", ".join(words))
+            st.html(f"<div style='white-space: pre-wrap'>{highlight(text, words)}</div>")
