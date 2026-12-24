@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fake Job Post Detector</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Fake Job Post Detector</h1>
+  <p>Paste a job post to check it for wording seen in fraudulent ads. Works on English text.</p>
+  <div class="grid">
+    <section>
+      <label for="text">Job post</label>
+      <textarea id="text" maxlength="50000" placeholder="Paste the title, company description, duties, requirements and benefits"></textarea>
+      <div class="buttons">
+        <button type="button" data-example="real">Try real example</button>
+        <button type="button" data-example="fake">Try fake example</button>
+        <button type="button" id="clear">Clear</button>
+      </div>
+    </section>
+    <aside>
+      <div aria-live="polite">
+        <p id="verdict">Waiting for text</p>
+        <p id="note"></p>
+      </div>
+      <div class="meter" role="meter" aria-label="Risk score" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill"></div></div>
+      <h2>Words that raised the score</h2>
+      <ul id="words"></ul>
+      <p class="small">This is an estimate, not proof. A low score does not make a job safe. Never pay to apply, and confirm the opening on the employer’s own website.</p>
+    </aside>
+  </div>
+  <section id="marked" hidden>
+    <h2>Highlighted post</h2>
+    <div id="preview"></div>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
