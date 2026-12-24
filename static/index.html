@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fake Job Post Detector</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Fake Job Post Detector</h1>
+  <p>Check a job ad before you share your details. Paste it below and the risk score appears as you type.</p>
+</header>
+<main>
+  <div class="grid">
+    <section class="card">
+      <div class="bar">
+        <label for="text">Job post</label>
+        <span id="count">0 words</span>
+      </div>
+      <textarea id="text" maxlength="50000" placeholder="Paste the title, company details, description, requirements and benefits"></textarea>
+      <div class="buttons">
+        <button type="button" data-example="real">Try real example</button>
+        <button type="button" data-example="fake">Try fake example</button>
+        <button type="button" id="clear">Clear</button>
+      </div>
+    </section>
+    <aside class="card">
+      <div class="meter" role="meter" aria-label="Risk score" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div><strong id="num">–</strong><span>out of 100</span></div>
+      </div>
+      <div aria-live="polite">
+        <p id="verdict">Waiting for text</p>
+        <p id="note"></p>
+      </div>
+      <h2>Words that raised the score</h2>
+      <ul id="words"></ul>
+    </aside>
+  </div>
+  <section id="marked" class="card" hidden>
+    <h2>Where those words appear</h2>
+    <div id="preview"></div>
+  </section>
+  <section class="card">
+    <h2>Check these yourself too</h2>
+    <ul class="tips">
+      <li>Are they asking you to pay a fee, buy equipment or send money?</li>
+      <li>Is the opening listed on the company’s own website?</li>
+      <li>Do they want your ID or bank details before an interview?</li>
+    </ul>
+  </section>
+  <p class="small">This result is an estimate, not proof. A low score does not make a job safe.</p>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
