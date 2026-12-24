@@ -36,7 +36,7 @@ async function analyze(id) {
   const text = box.value;
   controller = new AbortController();
   try {
-    const res = await fetch("/predict", {
+    const res = await fetch("predict", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text }),
@@ -69,7 +69,7 @@ $("clear").addEventListener("click", () => { box.value = ""; schedule(); box.foc
 document.querySelectorAll("[data-example]").forEach(button =>
   button.addEventListener("click", async () => {
     try {
-      const examples = await (await fetch("/examples")).json();
+      const examples = await (await fetch("examples")).json();
       box.value = examples[button.dataset.example];
       schedule(0);
     } catch {
